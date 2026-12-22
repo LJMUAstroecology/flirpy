@@ -11,8 +11,8 @@ class Encoder16:
     """
 
     def __init__(self, n=512, w=65536):
-        self.n = float(512)
-        self.w = float(65536)
+        self.n = float(n)
+        self.w = float(w)
 
         self.lut = self._make_lut()
 

@@ -7,10 +7,9 @@ def from_string_or_float(value):
     """
     Convert a string to a float, if it is a string. Otherwise, return the float.
     """
-    if type(value) is float:
-        return value
-    else:
+    if isinstance(value, str):
         return float(value.strip().split(" ")[0])
+    return float(value)
 
 
 def raw2temp(raw, meta) -> np.ndarray:

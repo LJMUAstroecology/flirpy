@@ -1,11 +1,14 @@
 import os
 import re
+import struct
 import subprocess
 
 import numpy as np
 import pytest
 
 from flirpy.io.fff import _FFF_RECORD_STRUCT, Fff, FffHeader, FffRecord  # noqa: I001
+from flirpy.util.exiftool import Exiftool
+from flirpy.util.raw import from_string_or_float
 
 
 class TestFff:
@@ -13,6 +16,7 @@ class TestFff:
 
         folder = os.path.dirname(os.path.abspath(__file__))
         self.test_data_fff = os.path.join(folder, "test_data", "frame_000000.fff")
+        self.test_data_fff_le = os.path.join(folder, "test_data", "frame_000000_le.fff")
         self.test_data_meta = os.path.join(folder, "test_data", "frame_000000.txt")
 
         self.frame = Fff(self.test_data_fff)
@@ -38,6 +42,60 @@ class TestFff:
 
             # Check GPS for sanity
             assert len(self.frame.meta["gps"]) == 9
+
+    def test_camera_info_temperatures(self):
+        et_meta = Exiftool.meta_from_file(self.test_data_meta)
+        meta = self.frame.meta
+
+        temp_field_map = {
+            "Reflected Apparent Temperature": "Reflected Apparent Temperature",
+            "Atmospheric Temperature": "Atmospheric Temperature",
+            "IR Window Temperature": "IR Window Temperature",
+            "CameraTemperatureRangeMax": "Camera Temperature Range Max",
+            "CameraTemperatureRangeMin": "Camera Temperature Range Min",
+            "CameraTemperatureMaxClip": "Camera Temperature Max Clip",
+            "CameraTemperatureMinClip": "Camera Temperature Min Clip",
+            "CameraTemperatureMaxWarn": "Camera Temperature Max Warn",
+            "CameraTemperatureMinWarn": "Camera Temperature Min Warn",
+            "CameraTemperatureMaxSaturated": "Camera Temperature Max Saturated",
+            "CameraTemperatureMinSaturated": "Camera Temperature Min Saturated",
+        }
+
+        for fff_key, et_key in temp_field_map.items():
+            expected = from_string_or_float(et_meta[et_key])
+            assert meta[fff_key] == pytest.approx(expected, abs=1e-4)
+
+    def test_camera_info_strings(self):
+        et_meta = Exiftool.meta_from_file(self.test_data_meta)
+        meta = self.frame.meta
+
+        string_field_map = {
+            "CameraModel": "Camera Model",
+            "CameraPartNumber": "Camera Part Number",
+            "CameraSerialNumber": "Camera Serial Number",
+            "CameraSoftware": "Camera Software",
+        }
+
+        for fff_key, et_key in string_field_map.items():
+            expected = et_meta[et_key].strip().encode("ascii")
+            assert meta[fff_key].rstrip(b"\x00") == expected
+
+        le_frame = Fff(self.test_data_fff_le)
+        assert le_frame.meta["CameraSerialNumber"].rstrip(b"\x00") == b"62109905"
+        assert le_frame.meta["CameraSoftware"].rstrip(b"\x00") == b"27.0.0"
+        assert le_frame.meta["Reflected Apparent Temperature"] == pytest.approx(
+            22.0, abs=1e-4
+        )
+
+    def test_relative_humidity_percentage_conversion(self):
+        cam_record = next(r for r in self.frame.records if r.record_type == 0x20)
+        rh_offset = cam_record.record_offset + 0x3C
+        patched = bytearray(self.frame.data)
+
+        for value in (0.30, 30.0):
+            struct.pack_into("<f", patched, rh_offset, value)
+            frame = Fff(bytes(patched))
+            assert frame.meta["Relative Humidity"] == pytest.approx(0.30, abs=1e-5)
 
 
 def _parse_exiftool_endian(output):

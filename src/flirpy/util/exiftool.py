@@ -83,7 +83,8 @@ class Exiftool:
 
         return res
 
-    def meta_from_file(self, filename):
+    @staticmethod
+    def meta_from_file(filename):
         meta = {}
 
         with open(filename, "r") as f:

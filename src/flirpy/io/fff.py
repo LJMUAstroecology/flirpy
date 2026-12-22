@@ -325,7 +325,7 @@ class Fff:
             return get_struct("f", bigendian).unpack_from(data, x)[0]
 
         def get_float_kelvin(x):
-            return get_struct("f", bigendian).unpack_from(data, x)[0] - 273.14
+            return get_struct("f", bigendian).unpack_from(data, x)[0] - 273.15
 
         def get_uint16(x):
             return get_struct("H", bigendian).unpack_from(data, x)[0]
@@ -350,8 +350,8 @@ class Fff:
         meta["IR Window Transmission"] = get_float(0x34)
         meta["Relative Humidity"] = get_float(0x3C)
 
-        # Check if humidity is a perentage or a ratio
-        if meta["Relative Humidity"] / 100 > 2:
+        # Check if humidity is a percentage or a ratio
+        if meta["Relative Humidity"] > 1:
             meta["Relative Humidity"] /= 100.0
 
         meta["Planck R1"] = get_float(0x58)
@@ -377,8 +377,8 @@ class Fff:
 
         meta["CameraModel"] = get_string(0xD4, 32)
         meta["CameraPartNumber"] = get_string(0xF4, 16)
-        meta["CameraSerialNumber"] = get_string(104, 16)
-        meta["CameraSoftware"] = get_string(114, 16)
+        meta["CameraSerialNumber"] = get_string(0x104, 16)
+        meta["CameraSoftware"] = get_string(0x114, 16)
         meta["LensModel"] = get_string(0x170, 32)
 
         meta["RawValueRangeMin"] = get_uint16(0x310)

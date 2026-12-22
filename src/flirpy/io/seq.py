@@ -209,7 +209,10 @@ class Splitter:
 
     def _write_preview(self, filename, data):
         drange = data.max() - data.min()
-        preview_data = 255.0 * ((data - data.min()) / drange)
+        if drange == 0:
+            preview_data = data - data.min()
+        else:
+            preview_data = 255.0 * ((data - data.min()) / drange)
         logger.debug("Writing %s", filename)
         Image.fromarray(preview_data.astype("uint8")).save(filename)
 

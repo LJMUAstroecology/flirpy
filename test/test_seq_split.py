@@ -1,6 +1,7 @@
 import os
 import struct
 import sys
+import warnings
 
 if sys.version.startswith("2"):
     from backports import tempfile
@@ -10,6 +11,7 @@ else:
 import glob
 
 import cv2
+import numpy as np
 import pytest
 
 from flirpy.io.seq import Seq, Splitter
@@ -215,3 +217,17 @@ class TestSeqSplit:
         assert len(glob.glob(os.path.join(self.output_folder, "test", "*.txt"))) > 0
         assert len(glob.glob(os.path.join(self.output_folder, "test", "*.jpg"))) > 0
         assert len(glob.glob(os.path.join(self.output_folder, "test", "*.tiff"))) > 0
+
+    def test_write_preview_constant_image(self):
+        self.sp = Splitter(self.output_folder)
+        out = os.path.join(self.output_folder, "flat.png")
+        flat = np.full((4, 4), 100.0, dtype=np.float64)
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", RuntimeWarning)
+            self.sp._write_preview(out, flat)
+
+        written = cv2.imread(out, cv2.IMREAD_UNCHANGED)
+        assert written.shape == (4, 4)
+        assert written.dtype == np.uint8
+        assert np.all(written == 0)
